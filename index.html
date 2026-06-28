@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="穿搭助手">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f2ee">
+<title>穿搭助手</title>
+<style>
+  :root{
+    --bg:#f4f2ee;
+    --card:#ffffff;
+    --tile:#faf8f5;
+    --ink:#211f1d;
+    --ink-2:#736e68;
+    --ink-3:#aaa49d;
+    --line:#ebe8e3;
+    --accent:#bd6448;
+    --accent-soft:#f6e6df;
+    --gold:#c9963f;
+    --radius:24px;
+    --shadow:0 10px 34px rgba(45,38,32,.07);
+    --shadow-sm:0 4px 14px rgba(45,38,32,.06);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;background:#d9d6d0;min-height:100vh;display:flex;align-items:center;
+    justify-content:center;padding:24px;color:var(--ink);}
+  .phone{width:390px;height:844px;background:var(--bg);border-radius:48px;position:relative;
+    overflow:hidden;box-shadow:0 34px 90px rgba(0,0,0,.38),inset 0 0 0 11px #1b1a18,inset 0 0 0 13px #322f2c;}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:128px;height:30px;
+    background:#1b1a18;border-radius:0 0 18px 18px;z-index:50;}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:50px;z-index:40;display:flex;
+    align-items:center;justify-content:space-between;padding:14px 30px 0;font-size:13px;font-weight:600;}
+  .statusbar .icons{display:flex;gap:6px;font-size:12px;}
+
+  .screen{position:absolute;inset:50px 0 84px;overflow-y:auto;display:none;}
+  .screen.active{display:block;animation:fade .35s ease;}
+  .screen::-webkit-scrollbar{display:none;}
+  @keyframes fade{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+  .pad{padding:8px 20px 28px;}
+  h1{font-size:27px;margin:6px 0 2px;letter-spacing:-.6px;}
+  .sub{color:var(--ink-2);font-size:13px;margin:0;}
+  .section-t{font-size:17px;font-weight:700;margin:24px 2px 13px;display:flex;
+    justify-content:space-between;align-items:center;}
+  .section-t span{font-size:12px;color:var(--accent);font-weight:600;}
+
+  /* 天气卡 */
+  .weather{background:linear-gradient(135deg,#37332e,#56504880);background-color:#48433d;color:#fff;
+    border-radius:var(--radius);padding:18px 22px;display:flex;justify-content:space-between;
+    align-items:center;box-shadow:var(--shadow);cursor:pointer;position:relative;overflow:hidden;}
+  .weather .t{font-size:32px;font-weight:700;line-height:1;}
+  .weather .d{font-size:12px;opacity:.82;margin-top:7px;}
+  .weather .ico{font-size:42px;}
+  .weather .tap{position:absolute;right:16px;bottom:10px;font-size:10px;opacity:.5;}
+
+  /* 场景/筛选 chips */
+  .chips{display:flex;gap:9px;overflow-x:auto;padding:4px 2px;margin:0 -2px;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto;padding:9px 16px;border-radius:30px;background:var(--card);
+    border:1.5px solid var(--line);font-size:13px;font-weight:600;color:var(--ink-2);
+    cursor:pointer;transition:.2s;white-space:nowrap;}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+  /* 服装瓦片（通用） */
+  .gw{display:flex;align-items:center;justify-content:center;}
+
+  /* 推荐套装 */
+  .outfit{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:14px;
+    box-shadow:var(--shadow);cursor:pointer;transition:.2s;}
+  .outfit:active{transform:scale(.985);}
+  .outfit .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;}
+  .outfit .tag{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);
+    padding:4px 11px;border-radius:20px;}
+  .outfit .match{font-size:12px;color:var(--gold);font-weight:700;}
+  .pieces{display:flex;gap:10px;}
+  .piece{flex:1;background:var(--tile);border:1px solid var(--line);border-radius:14px;
+    padding:8px 4px 7px;display:flex;flex-direction:column;align-items:center;}
+  .piece .gw{width:100%;height:66px;}
+  .piece .nm{font-size:10px;color:var(--ink-2);margin-top:3px;font-weight:600;text-align:center;
+    line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .reason{font-size:12.5px;color:var(--ink-2);margin:13px 2px 0;line-height:1.6;}
+  .wnote{font-size:12px;color:var(--accent);font-weight:600;margin:9px 2px 0;line-height:1.5;
+    background:var(--accent-soft);padding:8px 11px;border-radius:11px;}
+  .o-actions{display:flex;gap:10px;margin-top:14px;}
+  .btn{flex:1;padding:13px;border-radius:14px;border:none;font-size:14px;font-weight:700;cursor:pointer;}
+  .btn-primary{background:var(--ink);color:#fff;}
+  .btn-ghost{background:var(--bg);color:var(--ink-2);}
+  .refresh{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;
+    margin-top:4px;background:transparent;border:1.5px dashed var(--ink-3);border-radius:16px;
+    color:var(--ink-2);font-size:14px;font-weight:600;cursor:pointer;}
+
+  /* 衣柜 */
+  .search{width:100%;padding:12px 16px;border-radius:14px;border:1.5px solid var(--line);
+    background:var(--card);font-size:14px;margin:14px 0;outline:none;}
+  .search:focus{border-color:var(--accent);}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;}
+  .item{aspect-ratio:3/4;background:var(--tile);border:1px solid var(--line);border-radius:16px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+    cursor:pointer;box-shadow:var(--shadow-sm);transition:.2s;padding:8px;}
+  .item:active{transform:scale(.95);}
+  .item .gw{width:78%;height:60%;}
+  .item .nm{font-size:11px;margin-top:6px;color:var(--ink-2);font-weight:600;text-align:center;}
+  .item .dot{position:absolute;top:8px;right:8px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:var(--shadow-sm);}
+  .item.add{background:var(--card);color:var(--accent);border:2px dashed var(--accent);box-shadow:none;}
+  .item.add .ic{font-size:30px;}
+
+  /* DIY */
+  .diy-stage{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);}
+  .slots{display:flex;flex-direction:column;gap:10px;}
+  .slot{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:16px;
+    background:var(--tile);cursor:pointer;border:1.5px solid transparent;transition:.2s;}
+  .slot:active{border-color:var(--accent);}
+  .slot .thumb{width:50px;height:62px;border-radius:11px;flex:0 0 auto;background:#fff;
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    font-size:24px;color:var(--ink-3);overflow:hidden;}
+  .slot .thumb .gw{width:80%;height:80%;}
+  .slot .lbl{font-size:14px;font-weight:600;}
+  .slot .hint{font-size:12px;color:var(--ink-3);margin-top:2px;}
+  .slot .chev{margin-left:auto;color:var(--ink-3);font-size:20px;}
+  .diy-summary{font-size:12.5px;color:var(--ink-2);margin:12px 4px 0;line-height:1.6;min-height:20px;}
+
+  /* 我的 */
+  .stat-row{display:flex;gap:11px;}
+  .stat{flex:1;background:var(--card);border-radius:18px;padding:16px;text-align:center;box-shadow:var(--shadow-sm);}
+  .stat .n{font-size:24px;font-weight:800;color:var(--accent);}
+  .stat .l{font-size:11px;color:var(--ink-2);margin-top:3px;}
+  .cal{display:flex;justify-content:space-between;background:var(--card);border-radius:18px;
+    padding:14px 10px;box-shadow:var(--shadow-sm);}
+  .day{flex:1;text-align:center;}
+  .day .dn{font-size:11px;color:var(--ink-3);margin-bottom:7px;}
+  .day .box{width:34px;height:42px;margin:0 auto;border-radius:9px;background:var(--tile);
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .day .box .gw{width:78%;height:78%;}
+  .day.today .dn{color:var(--accent);font-weight:700;}
+  .day.today .box{border:2px solid var(--accent);}
+  .day .empty{font-size:16px;color:var(--ink-3);}
+  .saved{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  .saved .card{background:var(--card);border-radius:18px;padding:12px;box-shadow:var(--shadow-sm);cursor:pointer;}
+  .saved .mini{display:flex;gap:5px;margin-bottom:9px;}
+  .saved .mini .m{flex:1;aspect-ratio:1/1.2;border-radius:9px;background:var(--tile);
+    border:1px solid var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .saved .mini .m .gw{width:84%;height:84%;}
+  .saved .nm{font-size:13px;font-weight:700;}
+  .saved .mt{font-size:11px;color:var(--ink-3);margin-top:2px;}
+
+  /* 底部导航 */
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:84px;background:rgba(255,255,255,.92);
+    backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;padding:8px 14px 24px;z-index:30;}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink-3);
+    font-size:10.5px;font-weight:600;cursor:pointer;transition:.2s;}
+  .tab .ti{font-size:21px;}
+  .tab.on{color:var(--ink);}
+  .tab.center{margin-top:-18px;}
+  .tab.center .ti{width:50px;height:50px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 8px 22px rgba(189,100,72,.45);}
+
+  /* 弹层 */
+  .sheet-mask{position:absolute;inset:0;background:rgba(20,18,16,.45);z-index:60;display:none;}
+  .sheet-mask.show{display:block;animation:fade .25s;}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);z-index:61;
+    border-radius:28px 28px 0 0;padding:10px 20px 30px;transform:translateY(100%);
+    transition:transform .38s cubic-bezier(.2,.85,.25,1);max-height:80%;overflow-y:auto;}
+  .sheet.show{transform:none;}
+  .sheet::-webkit-scrollbar{display:none;}
+  .grab{width:40px;height:4px;background:#d6d2cc;border-radius:3px;margin:6px auto 14px;}
+  .sheet h3{margin:0 0 4px;font-size:21px;}
+  .upload-zone{background:var(--card);border:2px dashed var(--accent);border-radius:18px;
+    padding:34px 20px;text-align:center;margin:14px 0;cursor:pointer;}
+  .upload-zone .ico{font-size:46px;}
+  .upload-zone .t{font-weight:700;margin-top:10px;}
+  .upload-zone .s{font-size:12px;color:var(--ink-2);margin-top:4px;}
+  .ai-row{display:flex;justify-content:space-between;padding:13px 4px;border-bottom:1px solid var(--line);font-size:14px;}
+  .ai-row .k{color:var(--ink-2);}
+  .ai-row .v{font-weight:700;}
+  .ai-tag{display:inline-block;background:var(--accent-soft);color:var(--accent);padding:3px 9px;
+    border-radius:12px;font-size:11px;font-weight:700;margin-left:6px;}
+  .swap-hint{font-size:11.5px;color:var(--ink-3);text-align:center;margin:6px 0 0;}
+  .toast{position:absolute;bottom:108px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;padding:12px 22px;border-radius:30px;font-size:13px;font-weight:600;
+    z-index:80;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;max-width:80%;text-align:center;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;}
+  .pick{aspect-ratio:3/4;background:var(--tile);border:1px solid var(--line);border-radius:14px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:6px;}
+  .pick .gw{width:74%;height:58%;}
+  .pick .nm{font-size:10px;color:var(--ink-2);margin-top:4px;font-weight:600;}
+  .spin{width:36px;height:36px;border:3px solid var(--accent-soft);border-top-color:var(--accent);
+    border-radius:50%;animation:rot 1s linear infinite;margin:16px auto;}
+  @keyframes rot{to{transform:rotate(360deg);}}
+
+  /* 上身效果 / 虚拟形象 */
+  .seg{display:inline-flex;background:var(--tile);border:1px solid var(--line);border-radius:20px;padding:2px;}
+  .seg div{font-size:12px;font-weight:700;color:var(--ink-3);padding:5px 14px;border-radius:18px;cursor:pointer;transition:.2s;}
+  .seg div.on{background:var(--ink);color:#fff;}
+  .onbody{display:flex;flex-direction:column;align-items:center;}
+  .fig{height:218px;}
+  .fig svg,.pfig svg,.diy-fig svg,.day .box svg{height:100%;width:auto;display:block;margin:0 auto;}
+  .onbody .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
+  .onbody .tags span{font-size:11px;background:var(--tile);border:1px solid var(--line);color:var(--ink-2);
+    padding:4px 10px;border-radius:20px;font-weight:600;}
+  /* 推荐卡：上身图 + 信息 横向 */
+  .outfit.ob{display:flex;gap:14px;align-items:stretch;padding:14px 16px;}
+  .outfit.ob .obfig{height:188px;flex:0 0 84px;background:var(--tile);border:1px solid var(--line);
+    border-radius:14px;display:flex;align-items:center;justify-content:center;}
+  .outfit.ob .obfig svg{height:96%;width:auto;}
+  .ob-info{flex:1;display:flex;flex-direction:column;}
+  .ob-info .tag{align-self:flex-start;}
+  .ob-info .match{font-size:12px;color:var(--gold);font-weight:700;margin-top:9px;}
+  .ob-info .ob-note{font-size:12px;color:var(--accent);background:var(--accent-soft);padding:8px 11px;
+    border-radius:11px;margin-top:11px;line-height:1.5;font-weight:600;}
+  .ob-info .ob-more{font-size:13px;color:var(--ink);font-weight:700;margin-top:auto;padding-top:12px;
+    display:flex;align-items:center;gap:4px;}
+  .ob-info .ob-more .ar{color:var(--accent);}
+  .diy-fig{height:236px;display:flex;justify-content:center;align-items:center;background:var(--tile);
+    border:1px solid var(--line);border-radius:16px;margin-bottom:12px;}
+  .banner{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:16px;
+    padding:12px 14px;margin-top:14px;cursor:pointer;}
+  .banner .bi{font-size:22px;}
+  .banner .bt{font-size:12.5px;font-weight:600;color:var(--accent);flex:1;line-height:1.45;}
+  .banner .bc{color:var(--accent);font-weight:700;}
+  .profile-card{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:18px;
+    padding:14px;box-shadow:var(--shadow-sm);cursor:pointer;}
+  .profile-card .pfig{width:74px;height:118px;flex:0 0 auto;background:var(--tile);border:1px solid var(--line);
+    border-radius:14px;display:flex;justify-content:center;align-items:center;overflow:hidden;}
+  .profile-card .info{flex:1;}
+  .profile-card .info .nm{font-weight:700;font-size:15px;}
+  .profile-card .info .meta{font-size:12px;color:var(--ink-2);margin-top:5px;line-height:1.7;}
+  .profile-card .edit{font-size:12px;color:var(--accent);font-weight:700;align-self:flex-start;}
+  .frow{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line);}
+  .frow .fk{font-size:14px;font-weight:600;}
+  .stepper{display:flex;align-items:center;gap:14px;}
+  .stepper button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);
+    font-size:18px;font-weight:700;color:var(--ink);cursor:pointer;line-height:1;}
+  .stepper .val{font-weight:700;font-size:15px;min-width:66px;text-align:center;}
+  .skin-sw{display:flex;gap:12px;margin:10px 0 2px;}
+  .skin-sw .sw{width:36px;height:36px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:.2s;}
+  .skin-sw .sw.on{border-color:var(--accent);transform:scale(1.08);}
+  .fitc{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;line-height:1.4;}
+  .fitc.tight{background:#fbe2dd;color:#c0392b;}
+  .fitc.fit{background:#e2efe6;color:#3f7a52;}
+  .fitc.loose{background:#f6ecd6;color:#b07d12;}
+  .piece .fitc{margin-top:3px;}
+
+  /* —— 真机全屏模式：在 iPhone 上去掉桌面手机壳，铺满整屏并适配刘海/底部安全区 —— */
+  @media (max-width:520px){
+    html,body{height:100%;-webkit-text-size-adjust:100%;}
+    body{padding:0;background:var(--bg);align-items:stretch;}
+    .phone{width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none;}
+    .notch{display:none;}
+    .statusbar{display:none;}
+    .screen{inset:calc(env(safe-area-inset-top,0px) + 8px) 0
+                  calc(70px + env(safe-area-inset-bottom,0px)) 0;}
+    .tabbar{height:calc(68px + env(safe-area-inset-bottom,0px));
+            padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));}
+    .sheet{padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
+    .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px));}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar"><span>9:41</span><span class="icons">📶 🔋</span></div>
+
+  <!-- 今日 -->
+  <div class="screen active" id="s-today">
+    <div class="pad">
+      <h1>早安，林朋 👋</h1>
+      <p class="sub">今天想穿出什么状态？</p>
+      <div class="section-t" style="margin-top:16px;">今日天气</div>
+      <div class="weather" id="weather-card" onclick="cycleWeather()">
+        <div><div class="t" id="w-temp">23°</div><div class="d" id="w-desc">多云转晴 · 18°~25° · 体感舒适</div></div>
+        <div class="ico" id="w-ico">⛅</div>
+        <div class="tap">点我切换天气 ›</div>
+      </div>
+      <div class="banner" onclick="openBodySetup()"><span class="bi">🧍</span>
+        <span class="bt">已开启「上身试穿」—— 完善身材档案，让搭配效果更贴合你</span><span class="bc">›</span></div>
+      <div class="section-t">选择场景</div>
+      <div class="chips" id="scene-chips">
+        <div class="chip on">💼 通勤</div><div class="chip">💖 约会</div><div class="chip">🏃 运动</div>
+        <div class="chip">🎩 正式场合</div><div class="chip">☕ 休闲</div>
+      </div>
+      <div class="section-t">为你推荐 <span>3 套 · 点击看详情</span></div>
+      <div id="outfit-list"></div>
+      <button class="refresh" onclick="rollOutfits()">🔄 换一批搭配</button>
+    </div>
+  </div>
+
+  <!-- 衣柜 -->
+  <div class="screen" id="s-closet">
+    <div class="pad">
+      <h1>我的衣柜</h1>
+      <p class="sub">已收纳 <b id="closet-count">11</b> 件单品</p>
+      <input class="search" id="closet-search" placeholder="🔍 搜索单品（如：衬衫、藏蓝）" oninput="renderCloset()">
+      <div class="filters chips" id="closet-filters">
+        <div class="chip on">全部</div><div class="chip">上装</div><div class="chip">下装</div>
+        <div class="chip">外套</div><div class="chip">鞋履</div><div class="chip">配饰</div>
+      </div>
+      <div class="grid" id="closet-grid" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <!-- DIY -->
+  <div class="screen" id="s-diy">
+    <div class="pad">
+      <h1>DIY 试搭</h1>
+      <p class="sub">自由组合，预览整体效果</p>
+      <div class="diy-stage" style="margin-top:16px;">
+        <div class="diy-fig" id="diy-fig"></div>
+        <div class="slots" id="diy-slots"></div>
+        <div class="diy-summary" id="diy-summary">从上面挑选单品，开始你的搭配 ✨</div>
+      </div>
+      <div class="o-actions"><button class="btn btn-ghost" onclick="clearDiy()">清空</button>
+        <button class="btn btn-primary" onclick="saveDiy()">保存这套搭配</button></div>
+    </div>
+  </div>
+
+  <!-- 我的 -->
+  <div class="screen" id="s-me">
+    <div class="pad">
+      <h1>我的</h1>
+      <p class="sub">穿搭数据与收藏</p>
+      <div class="section-t" style="margin-top:14px;">我的虚拟形象</div>
+      <div class="profile-card" onclick="openBodySetup()">
+        <div class="pfig" id="me-fig"></div>
+        <div class="info"><div class="nm">林朋的形象</div><div class="meta" id="me-meta"></div></div>
+        <div class="edit">编辑 ›</div>
+      </div>
+      <div class="stat-row" style="margin-top:20px;">
+        <div class="stat"><div class="n">11</div><div class="l">衣橱单品</div></div>
+        <div class="stat"><div class="n">5</div><div class="l">收藏搭配</div></div>
+        <div class="stat"><div class="n">28</div><div class="l">本月穿搭</div></div>
+      </div>
+      <div class="section-t">本周穿搭日历</div>
+      <div class="cal" id="cal"></div>
+      <div class="section-t">收藏的搭配</div>
+      <div class="saved" id="saved-list"></div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab on" data-s="today"><div class="ti">☀️</div>今日</div>
+    <div class="tab" data-s="closet"><div class="ti">👔</div>衣柜</div>
+    <div class="tab center" onclick="openUpload()"><div class="ti">＋</div></div>
+    <div class="tab" data-s="diy"><div class="ti">🎨</div>DIY</div>
+    <div class="tab" data-s="me"><div class="ti">🙂</div>我的</div>
+  </div>
+
+  <div class="sheet-mask" id="mask" onclick="closeSheet()"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ---------- 颜色 & 服装 SVG ---------- */
+const COLORS={藏蓝:'#36507a',米白:'#cdbb9f',墨绿:'#41604f',酒红:'#7d3b40',浅灰:'#9b9890',
+  驼色:'#a9805a',黑:'#33312e',白:'#e3ded6',牛仔蓝:'#5a6e88',卡其:'#b39875',浅蓝:'#8fa9c4'};
+const cc=n=>COLORS[n]||'#999';
+function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  const a=v=>p<0?Math.round(v*(1+p/100)):Math.round(v+(255-v)*p/100);
+  return `#${((1<<24)+(a(r)<<16)+(a(g)<<8)+a(b)).toString(16).slice(1)}`;}
+
+function garment(it){
+  const base=cc(it.color),dk=shade(base,-26),lt=shade(base,18);
+  const top=(collar,extra='')=>`
+    <path d="M50,15 C45,15 41,16 37,18 L23,25 L15,41 L23,49 L30,46 L30,100 Q30,104 34,104 L66,104 Q70,104 70,100 L70,46 L77,49 L85,41 L77,25 L63,18 C59,16 55,15 50,15 Z" fill="${base}"/>
+    <path d="M30,46 L23,49 L15,41 L23,25 L30,31 Z" fill="${dk}" opacity=".22"/>
+    <path d="M70,46 L77,49 L85,41 L77,25 L70,31 Z" fill="${dk}" opacity=".22"/>${collar}${extra}`;
+  let s='';
+  switch(it.sub){
+    case '衬衫':s=top(
+      `<path d="M50,15 L43,30 L47,40 L50,29 Z" fill="${lt}"/><path d="M50,15 L57,30 L53,40 L50,29 Z" fill="${lt}"/>
+       <path d="M42,18 L50,27 L58,18 L55,16 L50,22 L45,16 Z" fill="${dk}"/>`,
+      `<line x1="50" y1="29" x2="50" y2="100" stroke="${dk}" stroke-width="1" opacity=".4"/>
+       <circle cx="50" cy="48" r="1.5" fill="${dk}"/><circle cx="50" cy="62" r="1.5" fill="${dk}"/><circle cx="50" cy="76" r="1.5" fill="${dk}"/>`);break;
+    case 'POLO':s=top(`<path d="M43,17 L50,26 L57,17 L54,16 L50,21 L46,16 Z" fill="${dk}"/>`,
+      `<line x1="50" y1="26" x2="50" y2="43" stroke="${dk}" stroke-width="3" opacity=".28"/>
+       <circle cx="50" cy="32" r="1.3" fill="${lt}"/><circle cx="50" cy="39" r="1.3" fill="${lt}"/>`);break;
+    case '针织':s=top(`<path d="M40,17 Q50,26 60,17 L60,21 Q50,29 40,21 Z" fill="${dk}"/>`,
+      `<path d="M30,97 L70,97 L70,104 Q70,104 66,104 L34,104 Q30,104 30,100 Z" fill="${dk}" opacity=".22"/>
+       <line x1="40" y1="50" x2="40" y2="97" stroke="${lt}" stroke-width=".8" opacity=".55"/>
+       <line x1="50" y1="40" x2="50" y2="97" stroke="${lt}" stroke-width=".8" opacity=".55"/>
+       <line x1="60" y1="50" x2="60" y2="97" stroke="${lt}" stroke-width=".8" opacity=".55"/>`);break;
+    case '上装':s=top(`<path d="M40,16 Q50,25 60,16 L58,15 Q50,22 42,15 Z" fill="${dk}"/>`);break;
+    case '外套':s=`
+      <path d="M50,14 C44,14 39,15 35,18 L21,25 L13,43 L21,51 L28,47 L28,114 L72,114 L72,47 L79,51 L87,43 L79,25 L65,18 C61,15 56,14 50,14 Z" fill="${base}"/>
+      <path d="M28,47 L21,51 L13,43 L21,25 L28,31 Z" fill="${dk}" opacity=".22"/>
+      <path d="M72,47 L79,51 L87,43 L79,25 L72,31 Z" fill="${dk}" opacity=".22"/>
+      <path d="M50,16 L38,26 L45,58 L50,38 Z" fill="${dk}" opacity=".28"/>
+      <path d="M50,16 L62,26 L55,58 L50,38 Z" fill="${dk}" opacity=".28"/>
+      <line x1="50" y1="38" x2="50" y2="114" stroke="${dk}" stroke-width="1.2" opacity=".4"/>
+      <rect x="30" y="74" width="40" height="5" rx="2" fill="${dk}" opacity=".28"/>
+      <circle cx="56" cy="60" r="1.5" fill="${dk}"/><circle cx="56" cy="92" r="1.5" fill="${dk}"/>`;break;
+    case '下装':s=`
+      <path d="M33,14 L67,14 L71,20 L67,110 Q67,112 65,112 L55,112 Q53,112 53,110 L50,56 L47,110 Q47,112 45,112 L35,112 Q33,112 33,110 L29,20 Z" fill="${base}"/>
+      <rect x="31" y="14" width="38" height="8" fill="${dk}" opacity=".28"/>
+      <line x1="50" y1="22" x2="50" y2="56" stroke="${dk}" stroke-width=".8" opacity=".4"/>`;break;
+    case '鞋履':s=`
+      <path d="M16,76 L16,60 Q16,52 26,52 Q40,52 50,57 L64,66 Q82,68 86,76 L86,80 Q86,82 84,82 L18,82 Q16,82 16,80 Z" fill="${base}"/>
+      <path d="M16,79 Q16,86 22,86 L82,86 Q88,86 86,79 L86,77 L16,77 Z" fill="${dk}"/>
+      <line x1="35" y1="58" x2="39" y2="68" stroke="${dk}" stroke-width="1.4"/>
+      <line x1="43" y1="60" x2="47" y2="70" stroke="${dk}" stroke-width="1.4"/>
+      <line x1="51" y1="63" x2="55" y2="72" stroke="${dk}" stroke-width="1.4"/>`;break;
+    case '皮鞋':s=`
+      <path d="M18,78 L18,68 Q18,62 26,62 Q44,62 58,68 L80,77 Q85,78 85,81 L85,82 L18,82 Z" fill="${base}"/>
+      <path d="M18,81 Q18,86 24,86 L80,86 Q86,86 85,81 Z" fill="${dk}"/>
+      <path d="M58,68 Q50,71 45,71 Q43,68 45,66 Z" fill="${dk}" opacity=".5"/>`;break;
+    case '帽子':s=`<ellipse cx="50" cy="74" rx="30" ry="7" fill="${dk}"/>
+      <path d="M28,74 Q28,40 50,38 Q72,40 72,74 Z" fill="${base}"/>
+      <path d="M28,74 Q50,68 72,74 L72,76 Q50,70 28,76 Z" fill="${dk}" opacity=".35"/>
+      <circle cx="50" cy="40" r="2.5" fill="${dk}"/>`;break;
+    case '领带':s=`<path d="M43,30 L57,30 L54,44 L46,44 Z" fill="${dk}"/>
+      <path d="M46,44 L54,44 L58,92 L50,104 L42,92 Z" fill="${base}"/>
+      <path d="M47,46 L53,46 L52,54 L48,54 Z" fill="${lt}" opacity=".5"/>`;break;
+    case '围巾':s=`<path d="M30,34 Q50,46 70,34 L73,44 Q50,56 27,44 Z" fill="${base}"/>
+      <path d="M44,50 L56,50 L58,98 L42,98 Z" fill="${base}"/>
+      <path d="M42,98 L58,98 L58,104 L42,104 Z" fill="${dk}"/>
+      <line x1="47" y1="56" x2="47" y2="98" stroke="${lt}" stroke-width=".8" opacity=".5"/>
+      <line x1="53" y1="56" x2="53" y2="98" stroke="${lt}" stroke-width=".8" opacity=".5"/>`;break;
+    case '半裙':s=`<path d="M36,40 L64,40 L76,102 Q50,110 24,102 Z" fill="${base}"/>
+      <rect x="36" y="38" width="28" height="7" fill="${dk}" opacity=".3"/>
+      <path d="M24,102 Q50,110 76,102 L76,106 Q50,114 24,106 Z" fill="${dk}" opacity=".2"/>
+      <line x1="42" y1="46" x2="36" y2="103" stroke="${dk}" stroke-width=".7" opacity=".3"/>
+      <line x1="50" y1="46" x2="50" y2="107" stroke="${dk}" stroke-width=".7" opacity=".3"/>
+      <line x1="58" y1="46" x2="64" y2="103" stroke="${dk}" stroke-width=".7" opacity=".3"/>`;break;
+    case '包':s=`<path d="M34,58 L66,58 L69,100 Q69,102 67,102 L33,102 Q31,102 31,100 Z" fill="${base}"/>
+      <path d="M40,58 Q40,40 50,40 Q60,40 60,58" fill="none" stroke="${dk}" stroke-width="3.5"/>
+      <path d="M31,70 L69,70" stroke="${dk}" stroke-width="2.5" opacity=".6"/>
+      <rect x="46" y="74" width="8" height="6" rx="1" fill="${dk}"/>`;break;
+    default:s=top('');
+  }
+  return `<svg class="gw" viewBox="0 0 100 120">${s}</svg>`;
+}
+
+/* ---------- 虚拟形象（上身效果） ---------- */
+const SKINS={白皙:'#f1d7c3',自然:'#e4b692',小麦:'#cd966b',古铜:'#a9744c'};
+const HAIR='#332d27';
+function figure(ids,p){
+  const items=(ids||[]).map(byId).filter(Boolean);
+  const top=items.find(i=>i.cat==='上装'),
+        shoe=items.find(i=>i.cat==='鞋履'),coat=items.find(i=>i.cat==='外套'),
+        hat=items.find(i=>i.sub==='帽子'),tie=items.find(i=>i.sub==='领带'),
+        scarf=items.find(i=>i.sub==='围巾'),bag=items.find(i=>i.sub==='包'),
+        pant=items.find(i=>i.cat==='下装'&&i.sub!=='半裙'),
+        skirtItem=items.find(i=>i.cat==='下装'&&i.sub==='半裙');
+  const sk=SKINS[p.skin]||SKINS['自然'],skD=shade(sk,-14);
+  const tC=top?cc(top.color):'#d4d0ca',tD=top?shade(cc(top.color),-26):'#b8b5af';
+  const pC=pant?cc(pant.color):'',pD=pant?shade(cc(pant.color),-24):'';
+  const kC=skirtItem?cc(skirtItem.color):'',kD=skirtItem?shade(cc(skirtItem.color),-22):'';
+  const sC=shoe?cc(shoe.color):'#3a3835',sD=shoe?shade(cc(shoe.color),-34):'#252321';
+  const cC=coat?cc(coat.color):'',cD=coat?shade(cc(coat.color),-26):'';
+  // —— 体型参数：由身体数据驱动 ——
+  const mp=(v,a,b,c,d)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return c+(d-c)*t;};
+  const bAdj=p.build==='微胖'?.05:p.build==='修长'?-.05:p.build==='运动'?.02:0;
+  const bodyW=Math.max(.84,Math.min(1.22,mp(p.weight,48,100,.9,1.16)+bAdj)); // 整体围度（体重+体型）
+  const hScaleV=mp(p.height,150,195,.94,1.02);                                // 身高→纵向
+  const chestRel=mp(p.chest||92,76,114,.88,1.16);                            // 胸围→上身分段宽
+  const hipRel=mp(p.hip||94,80,118,.88,1.16);                                // 臀围→下身分段宽
+  const topEase=top?(fitOf(top,p)||{ease:8}).ease:8;                         // 上衣合身余量→衣服松紧
+  const clothScale=1+Math.max(-5,Math.min(26,topEase))/140;
+  const legs=`<path d="M50,170 L45,298 L57,298 L59,172 Z" fill="${sk}"/><path d="M70,170 L75,298 L63,298 L61,172 Z" fill="${sk}"/>`;
+  const shoes=`<path d="M40,294 L59,294 L60,306 Q60,312 53,312 L40,312 Q33,312 34,304 Z" fill="${sC}"/>
+    <path d="M33,308 Q33,316 41,316 L57,316 Q62,316 60,308 Z" fill="${sD}"/>
+    <path d="M61,294 L80,294 L86,304 Q87,312 80,312 L67,312 Q60,312 60,306 Z" fill="${sC}"/>
+    <path d="M60,308 Q58,316 63,316 L79,316 Q87,316 87,308 Z" fill="${sD}"/>`;
+  const pants=pant?`<path d="M44,166 Q60,161 76,166 L78,174 L73,296 L62,296 L60,212 L58,296 L47,296 L42,174 Z" fill="${pC}"/>
+    <rect x="44" y="165" width="32" height="7" rx="2" fill="${pD}" opacity=".35"/>
+    <line x1="60" y1="173" x2="60" y2="212" stroke="${pD}" stroke-width=".8" opacity=".4"/>`:'';
+  // 裙子叠在裤子之外：先画裙摆在裤面上的投影，再画裙身，露出下方裤腿
+  const skirt=skirtItem?`${pant?`<path d="M39,205 Q60,214 81,205 L82,213 Q60,223 38,213 Z" fill="#1a1410" opacity=".12"/>`:''}
+    <path d="M43,166 Q60,160 77,166 L85,218 Q60,230 35,218 Z" fill="${kC}"/>
+    <rect x="44" y="164" width="32" height="7" rx="2" fill="${kD}" opacity=".4"/>
+    <path d="M35,218 Q60,230 85,218 L84,222 Q60,234 36,222 Z" fill="${kD}" opacity=".25"/>
+    <line x1="52" y1="172" x2="47" y2="220" stroke="${kD}" stroke-width=".7" opacity=".3"/>
+    <line x1="60" y1="172" x2="60" y2="224" stroke="${kD}" stroke-width=".7" opacity=".3"/>
+    <line x1="68" y1="172" x2="73" y2="220" stroke="${kD}" stroke-width=".7" opacity=".3"/>`:'';
+  const tieG=tie?`<path d="M57,64 L63,64 L61,71 L59,71 Z" fill="${shade(cc(tie.color),-28)}"/>
+    <path d="M59,71 L61,71 L63,108 L60,116 L57,108 Z" fill="${cc(tie.color)}"/>`:'';
+  const scarfG=scarf?`<path d="M47,59 Q60,70 73,59 L75,68 Q60,78 45,68 Z" fill="${cc(scarf.color)}"/>
+    <path d="M58,67 L66,67 L64,106 L56,106 Z" fill="${cc(scarf.color)}"/>
+    <path d="M56,106 L64,106 L64,110 L56,110 Z" fill="${shade(cc(scarf.color),-28)}"/>`:'';
+  const bagG=bag?`<path d="M78,66 L50,150" stroke="${shade(cc(bag.color),-22)}" stroke-width="4" fill="none"/>
+    <path d="M40,150 L62,150 L65,182 Q65,184 63,184 L42,184 Q40,184 40,182 Z" fill="${cc(bag.color)}"/>
+    <path d="M40,159 L65,159" stroke="${shade(cc(bag.color),-28)}" stroke-width="2"/>
+    <rect x="49" y="163" width="6" height="5" rx="1" fill="${shade(cc(bag.color),-28)}"/>`:'';
+  const hatG=hat?`<ellipse cx="60" cy="29" rx="22" ry="5.5" fill="${shade(cc(hat.color),-28)}"/>
+    <path d="M41,30 Q41,9 60,8 Q79,9 79,30 Q60,24 41,30 Z" fill="${cc(hat.color)}"/>
+    <path d="M41,30 Q60,24 79,30 L79,32 Q60,26 41,32 Z" fill="${shade(cc(hat.color),-18)}" opacity=".5"/>`:'';
+  const arms=`<path d="M41,72 L31,150 Q30,158 36,160 L42,160 Q47,158 47,150 L48,76 Z" fill="${sk}"/>
+    <path d="M79,72 L89,150 Q90,158 84,160 L78,160 Q73,158 73,150 L72,76 Z" fill="${sk}"/>
+    <circle cx="38" cy="163" r="5.5" fill="${sk}"/><circle cx="82" cy="163" r="5.5" fill="${sk}"/>`;
+  const neck=`<rect x="53" y="50" width="14" height="14" rx="3" fill="${sk}"/>
+    <path d="M53,59 Q60,64 67,59 L67,64 Q60,68 53,64 Z" fill="${skD}" opacity=".5"/>`;
+  const collar = top&&top.sub==='衬衫'
+    ? `<path d="M50,64 L46,79 L53,72 Z" fill="${tD}"/><path d="M70,64 L74,79 L67,72 Z" fill="${tD}"/>
+       <line x1="60" y1="71" x2="60" y2="166" stroke="${tD}" stroke-width="1" opacity=".4"/>
+       <circle cx="60" cy="92" r="1.4" fill="${tD}"/><circle cx="60" cy="112" r="1.4" fill="${tD}"/><circle cx="60" cy="132" r="1.4" fill="${tD}"/>`
+    : `<path d="M50,64 Q60,73 70,64 L68,63 Q60,70 52,63 Z" fill="${tD}"/>`;
+  const topG=`<path d="M44,66 Q60,59 76,66 L84,75 L79,126 L71,124 L74,168 Q60,174 46,168 L49,124 L41,126 L36,75 Z" fill="${tC}"/>
+    <path d="M44,66 L36,75 L41,126 L47,124 Z" fill="${tD}" opacity=".16"/>
+    <path d="M76,66 L84,75 L79,126 L73,124 Z" fill="${tD}" opacity=".16"/>${collar}`;
+  const coatG=coat?`
+    <path d="M41,72 L30,150 Q29,159 35,161 L42,161 Q47,159 47,151 L49,80 Z" fill="${cC}"/>
+    <path d="M79,72 L90,150 Q91,159 85,161 L78,161 Q73,159 73,151 L71,80 Z" fill="${cC}"/>
+    <path d="M43,65 L31,77 L28,228 L51,228 L52,70 Z" fill="${cC}"/>
+    <path d="M77,65 L89,77 L92,228 L69,228 L68,70 Z" fill="${cC}"/>
+    <path d="M52,67 L46,122 L54,88 Z" fill="${cD}" opacity=".5"/><path d="M68,67 L74,122 L66,88 Z" fill="${cD}" opacity=".5"/>
+    <path d="M43,65 L31,77 L35,80 L47,70 Z" fill="${cD}" opacity=".22"/><path d="M77,65 L89,77 L85,80 L73,70 Z" fill="${cD}" opacity=".22"/>`:'';
+  const head=`<ellipse cx="60" cy="37" rx="16.5" ry="19.5" fill="${sk}"/>
+    <path d="M43,38 Q43,12 60,11 Q77,12 77,38 Q73,21 60,19 Q47,21 43,38 Z" fill="${HAIR}"/>
+    <circle cx="54" cy="38" r="1.4" fill="#4a3f37"/><circle cx="66" cy="38" r="1.4" fill="#4a3f37"/>
+    <path d="M55,46 Q60,49 65,46" stroke="${skD}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  const lower=`${legs}${shoes}${pants}${skirt}`;
+  const torso=`${arms}${neck}<g transform="translate(60,0) scale(${clothScale},1) translate(-60,0)">${topG}${coatG}</g>${tieG}${scarfG}${bagG}`;
+  return `<svg viewBox="0 0 120 340" preserveAspectRatio="xMidYMid meet" style="display:block">
+    <g transform="translate(60,316) scale(${bodyW},${hScaleV}) translate(-60,-316)">
+      <g transform="translate(60,0) scale(${hipRel},1) translate(-60,0)">${lower}</g>
+      <g transform="translate(60,0) scale(${chestRel},1) translate(-60,0)">${torso}</g>
+      ${head}${hatG}</g></svg>`;
+}
+
+/* 身材档案状态 */
+let bodyProfile={skin:'自然',build:'标准',gender:'男',height:178,weight:70,chest:96,waist:80,hip:96};
+let draft=null;
+function openBodySetup(){draft={...bodyProfile};renderSetup();}
+function setDraft(k,v){draft[k]=v;renderSetup();}
+function stepDraft(k,d){draft[k]=Math.max(0,draft[k]+d);renderSetup();}
+function saveBody(){bodyProfile={...draft};closeSheet();renderOutfits();renderDiy();renderMe();
+  toast('身材档案已更新，试穿更精准了 ✨');}
+function renderSetup(){
+  const on=(k,v)=>draft[k]===v?'on':'';
+  sheet(`<div class="grab"></div><h3>身材档案</h3>
+    <p class="sub">用于生成你的虚拟试穿形象，越完整越精准</p>
+    <div class="onbody" style="margin:12px 0;"><div class="fig" style="height:196px;">${figure([3,6,10],draft)}</div></div>
+    <div class="upload-zone" style="padding:18px;" onclick="fakeBodyScan()">
+      <div class="ico" style="font-size:32px;">🧍</div><div class="t">上传全身照，AI 估算身材</div>
+      <div class="s">自动识别身高比例与体型轮廓</div></div>
+    <div class="frow"><span class="fk">性别</span><div class="chips" style="overflow:visible;">
+      <div class="chip ${on('gender','男')}" onclick="setDraft('gender','男')">男</div>
+      <div class="chip ${on('gender','女')}" onclick="setDraft('gender','女')">女</div></div></div>
+    <div class="frow"><span class="fk">身高</span><div class="stepper">
+      <button onclick="stepDraft('height',-1)">−</button><span class="val">${draft.height} cm</span>
+      <button onclick="stepDraft('height',1)">＋</button></div></div>
+    <div class="frow"><span class="fk">体重</span><div class="stepper">
+      <button onclick="stepDraft('weight',-1)">−</button><span class="val">${draft.weight} kg</span>
+      <button onclick="stepDraft('weight',1)">＋</button></div></div>
+    <div class="frow"><span class="fk">胸围</span><div class="stepper">
+      <button onclick="stepDraft('chest',-1)">−</button><span class="val">${draft.chest} cm</span>
+      <button onclick="stepDraft('chest',1)">＋</button></div></div>
+    <div class="frow"><span class="fk">腰围</span><div class="stepper">
+      <button onclick="stepDraft('waist',-1)">−</button><span class="val">${draft.waist} cm</span>
+      <button onclick="stepDraft('waist',1)">＋</button></div></div>
+    <div class="frow"><span class="fk">臀围</span><div class="stepper">
+      <button onclick="stepDraft('hip',-1)">−</button><span class="val">${draft.hip} cm</span>
+      <button onclick="stepDraft('hip',1)">＋</button></div></div>
+    <div class="frow" style="display:block;"><span class="fk">体型</span><div class="chips" style="margin-top:8px;overflow:visible;">
+      ${['修长','标准','运动','微胖'].map(b=>`<div class="chip ${on('build',b)}" onclick="setDraft('build','${b}')">${b}</div>`).join('')}</div></div>
+    <div class="frow" style="display:block;border:none;"><span class="fk">肤色</span>
+      <div class="skin-sw">${Object.entries(SKINS).map(([k,v])=>`<div class="sw ${on('skin',k)}" style="background:${v}" onclick="setDraft('skin','${k}')"></div>`).join('')}</div></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:12px;" onclick="saveBody()">保存档案</button>`);
+}
+function fakeBodyScan(){
+  document.getElementById('sheet').innerHTML=`<div class="grab"></div><h3>AI 估算中…</h3>
+    <div class="spin"></div><p class="sub" style="text-align:center;">正在分析身高比例与体型轮廓</p>`;
+  setTimeout(()=>{Object.assign(draft,{height:176,weight:68,build:'标准',chest:94,waist:78,hip:95});renderSetup();
+    toast('已估算：176cm · 68kg · 胸94/腰78/臀95');},1500);
+}
+
+/* ---------- 衣橱数据 ---------- */
+const WARDROBE=[
+  {id:1,name:'白色棉衬衫',cat:'上装',sub:'衬衫',color:'白',size:'M'},
+  {id:2,name:'藏蓝针织衫',cat:'上装',sub:'针织',color:'藏蓝',size:'L'},
+  {id:3,name:'米白T恤',cat:'上装',sub:'上装',color:'米白',size:'M'},
+  {id:4,name:'酒红POLO衫',cat:'上装',sub:'POLO',color:'酒红',size:'S'},
+  {id:5,name:'深色西裤',cat:'下装',sub:'下装',color:'黑',size:'M'},
+  {id:6,name:'牛仔直筒裤',cat:'下装',sub:'下装',color:'牛仔蓝',size:'M'},
+  {id:7,name:'卡其休闲裤',cat:'下装',sub:'下装',color:'卡其',size:'L'},
+  {id:8,name:'墨绿风衣',cat:'外套',sub:'外套',color:'墨绿',size:'M'},
+  {id:9,name:'驼色大衣',cat:'外套',sub:'外套',color:'驼色',size:'L'},
+  {id:10,name:'白色小白鞋',cat:'鞋履',sub:'鞋履',color:'白'},
+  {id:11,name:'棕色皮鞋',cat:'鞋履',sub:'皮鞋',color:'驼色'},
+  {id:12,name:'米白渔夫帽',cat:'配饰',sub:'帽子',color:'米白'},
+  {id:13,name:'藏蓝条纹领带',cat:'配饰',sub:'领带',color:'藏蓝'},
+  {id:14,name:'驼色羊毛围巾',cat:'配饰',sub:'围巾',color:'驼色'},
+  {id:15,name:'棕色单肩包',cat:'配饰',sub:'包',color:'驼色'},
+  {id:16,name:'黑色百褶短裙',cat:'下装',sub:'半裙',color:'黑',size:'M'},
+  {id:17,name:'卡其A字短裙',cat:'下装',sub:'半裙',color:'卡其',size:'S'},
+];
+const byId=id=>WARDROBE.find(w=>w.id===id);
+
+/* 尺码规格表（围度 cm）+ 合身度计算 */
+const TOPSIZE={S:88,M:96,L:104,XL:112},BOTSIZE={S:72,M:78,L:84,XL:90};
+function garmentSpec(it){
+  if(it.cat==='上装'||it.cat==='外套')return{part:'胸围',cm:TOPSIZE[it.size||'M']};
+  if(it.cat==='下装')return{part:'腰围',cm:BOTSIZE[it.size||'M']};return null;}
+function fitOf(it,p){const s=garmentSpec(it);if(!s)return null;
+  const body=s.part==='胸围'?(p.chest||92):(p.waist||80);const ease=s.cm-body;
+  let label,cls;
+  if(ease<3){label='偏紧';cls='tight';}else if(ease<=13){label='合身';cls='fit';}else{label='偏大';cls='loose';}
+  return{ease,label,cls,size:it.size||'M',part:s.part,spec:s.cm,body};}
+
+/* ---------- 推荐菜谱（基础组合，外套由天气决定） ---------- */
+const RECIPES={
+  '通勤':[
+    {tag:'干练通勤',match:96,ids:[1,5,11],coat:8,reason:'白衬衫配深色西裤是通勤最稳妥的组合，棕皮鞋提升正式度，干净利落。'},
+    {tag:'温柔知性',match:91,ids:[2,7,10],coat:8,reason:'藏蓝针织显气质，卡其裤中和冷色调，小白鞋让整体不沉闷，适合需要走动的工作日。'},
+    {tag:'清爽简约',match:88,ids:[3,5,10],coat:8,reason:'米白T恤配西裤，简约不失体面，小白鞋增添一点松弛感。'},
+  ],
+  '约会':[
+    {tag:'温柔约会',match:94,ids:[4,7,10,15],coat:8,reason:'酒红POLO显气色又不夸张，卡其裤休闲又用心，小白鞋拉近距离感，再挎上棕色单肩包更精致，咖啡馆约会刚好。'},
+    {tag:'裙裤叠穿',match:90,ids:[3,6,16,10],coat:8,reason:'米白T恤配牛仔裤，外层再叠一条黑色百褶短裙，是今年流行的裙裤叠穿，层次丰富又减龄，露出的裤腿让比例更利落。'},
+    {tag:'精致一点',match:87,ids:[2,5,11],coat:9,reason:'藏蓝针织配西裤皮鞋更正式，氛围感餐厅或看展都合适。'},
+  ],
+  '运动':[
+    {tag:'轻运动',match:92,ids:[3,6,10],coat:8,reason:'米白T恤透气，配牛仔裤与小白鞋兼顾走动，适合散步或轻量活动。'},
+    {tag:'活力休闲',match:88,ids:[4,7,10],coat:8,reason:'POLO衫排汗性好，卡其裤活动自如，整体清爽有活力。'},
+    {tag:'舒适优先',match:85,ids:[3,7,10],coat:8,reason:'轻薄上装配休闲裤，胜在舒适耐造，怎么动都自在。'},
+  ],
+  '正式场合':[
+    {tag:'庄重正式',match:95,ids:[1,5,11,13],coat:9,reason:'白衬衫配西裤与棕皮鞋是正式场合基本盘，系上藏蓝条纹领带更显郑重，简洁不出错。'},
+    {tag:'大气得体',match:93,ids:[1,5,11],coat:9,reason:'外搭驼色大衣瞬间提升质感与分量感，适合重要会面或晚宴。'},
+    {tag:'稳重内敛',match:89,ids:[2,5,11],coat:9,reason:'藏蓝针织替代衬衫更柔和，适合不需过分隆重但要体面的场合。'},
+  ],
+  '休闲':[
+    {tag:'松弛日常',match:93,ids:[3,6,10,12],coat:8,reason:'米白T恤配牛仔裤小白鞋，加顶米白渔夫帽更有度假感，最舒服的周末穿搭，怎么待都自在。'},
+    {tag:'文艺慵懒',match:90,ids:[2,7,10],coat:8,reason:'藏蓝针织配卡其裤带点书卷气，逛街看书都很搭。'},
+    {tag:'随手一套',match:86,ids:[4,6,10],coat:8,reason:'酒红POLO提亮气色，牛仔裤百搭，懒得想时闭眼穿。'},
+  ],
+};
+
+/* ---------- 天气状态机 ---------- */
+const WEATHERS=[
+  {temp:8,desc:'阴冷有风',ico:'🌬️',lo:4,hi:11,band:'cold',body:'寒冷'},
+  {temp:16,desc:'凉爽',ico:'🌤️',lo:11,hi:18,band:'cool',body:'微凉'},
+  {temp:23,desc:'多云转晴',ico:'⛅',lo:18,hi:25,band:'mild',body:'体感舒适'},
+  {temp:30,desc:'晴热',ico:'☀️',lo:26,hi:33,band:'hot',body:'偏热'},
+];
+let wIdx=2,weather=WEATHERS[wIdx],curScene='通勤';
+function cycleWeather(){wIdx=(wIdx+1)%WEATHERS.length;weather=WEATHERS[wIdx];renderWeather();renderOutfits();
+  toast(`天气切换：${weather.temp}° ${weather.desc}`);}
+function renderWeather(){
+  document.getElementById('w-temp').textContent=weather.temp+'°';
+  document.getElementById('w-ico').textContent=weather.ico;
+  document.getElementById('w-desc').textContent=`${weather.desc} · ${weather.lo}°~${weather.hi}° · ${weather.body}`;
+}
+
+/* 规则引擎：依据天气调整外套 + 生成提醒 */
+function adapt(r){
+  let ids=[...r.ids];let note='';const b=weather.band;
+  if(b==='cold'){ids=[r.coat,...ids];note=`今日最低 ${weather.lo}°，已为你叠加${byId(r.coat).name}保暖，围巾也可安排。`;}
+  else if(b==='cool'){ids=[r.coat,...ids];note=`${weather.temp}° 微凉，叠一件${byId(r.coat).name}刚好，午后热了可脱下。`;}
+  else if(b==='mild'){note=`${weather.temp}° 体感舒适，单穿即可；早晚温差大可备一件薄外套。`;}
+  else if(b==='hot'){note=`${weather.temp}° 偏热，去掉了外套，建议选透气面料、浅色更显凉爽。`;}
+  return {ids,note};
+}
+
+/* ---------- 渲染：推荐 ---------- */
+function pieceHTML(it){return `<div class="piece">${garment(it)}<div class="nm">${it.name}</div></div>`;}
+function shortNote(a){
+  return {cold:`冷，已加外套`,cool:`微凉，叠了外套`,mild:`体感舒适，单穿即可`,hot:`偏热，已去外套`}[weather.band];
+}
+function renderOutfits(){
+  const list=RECIPES[curScene]||[];
+  document.getElementById('outfit-list').innerHTML=list.map((r,i)=>{
+    const a=adapt(r);
+    return `<div class="outfit ob" onclick="openOutfit(${i})">
+      <div class="obfig">${figure(a.ids,bodyProfile)}</div>
+      <div class="ob-info">
+        <span class="tag">${r.tag}</span>
+        <div class="match">✦ 适配度 ${r.match}%</div>
+        <div class="ob-note">🌡️ ${weather.temp}° ${shortNote(a)} · ${a.ids.length} 件</div>
+        <div class="ob-more">查看单品与说明 <span class="ar">›</span></div>
+      </div></div>`;
+  }).join('');
+}
+function rollOutfits(){const arr=RECIPES[curScene];arr.push(arr.shift());renderOutfits();toast('已为你换一批搭配 ✨');}
+
+let detailIds=[];
+function fitHint(ids){
+  const msgs=ids.map(byId).map(it=>{const f=fitOf(it,bodyProfile);if(!f)return null;
+    if(f.cls==='tight')return `${it.name}（${f.size}）偏紧，建议大一码`;
+    if(f.cls==='loose')return `${it.name}（${f.size}）偏大，可选小一码`;return null;}).filter(Boolean);
+  if(!msgs.length)return `<div class="wnote" style="background:#e2efe6;color:#3f7a52;margin-top:12px;">📏 按你的身材，这套尺码都合身</div>`;
+  return `<div class="wnote" style="margin-top:12px;">📏 合身提示：${msgs.join('；')}</div>`;
+}
+function openOutfit(i){const r=RECIPES[curScene][i];detailIds=adapt(r).ids.slice();renderDetail(r);}
+function renderDetail(r){
+  sheet(`<div class="grab"></div>
+    <h3>${r.tag} <span class="ai-tag">适配 ${r.match}%</span></h3>
+    <p class="sub">${curScene} · ${weather.temp}° ${weather.desc}</p>
+    <div class="onbody" style="margin:12px 0 4px;"><div class="fig" style="height:228px;">${figure(detailIds,bodyProfile)}</div></div>
+    <div class="pieces" id="detail-pieces" style="margin:8px 0 0;">
+      ${detailIds.map((id,k)=>{const it=byId(id);const f=fitOf(it,bodyProfile);
+        return `<div class="piece" onclick="swapPiece(${k})">${garment(it)}<div class="nm">${it.name}</div>${f?`<div class="fitc ${f.cls}">${f.size}·${f.label}</div>`:''}</div>`;}).join('')}
+    </div>
+    <p class="swap-hint">👆 点任意单品可一键替换同类款式</p>
+    ${fitHint(detailIds)}
+    <div class="wnote" style="margin-top:14px;">🌡️ ${adapt(r).note}</div>
+    <div class="reason" style="font-size:13.5px;">${r.reason}</div>
+    <div class="o-actions" style="margin-top:20px;">
+      <button class="btn btn-ghost" onclick="closeSheet();toast('已收藏到「我的搭配」❤️')">收藏</button>
+      <button class="btn btn-primary" onclick="closeSheet();toast('就穿这套！祝你今天好心情 ☀️')">选这套</button></div>`);
+  curDetailRecipe=r;
+}
+let curDetailRecipe=null;
+function swapPiece(k){
+  const cur=byId(detailIds[k]);const sameCat=WARDROBE.filter(w=>w.cat===cur.cat);
+  const idx=sameCat.findIndex(w=>w.id===cur.id);
+  detailIds[k]=sameCat[(idx+1)%sameCat.length].id;
+  renderDetail(curDetailRecipe);toast('已替换为「'+byId(detailIds[k]).name+'」');
+}
+
+/* ---------- 衣柜 ---------- */
+function renderCloset(){
+  const f=document.querySelector('#closet-filters .chip.on').textContent.trim();
+  const q=(document.getElementById('closet-search').value||'').trim();
+  let items=WARDROBE.filter(w=>f==='全部'||w.cat===f);
+  if(q)items=items.filter(w=>w.name.includes(q)||w.color.includes(q)||w.cat.includes(q)||w.sub.includes(q));
+  const cells=items.map(it=>`<div class="item" onclick="itemDetail(${it.id})">
+      <span class="dot" style="background:${cc(it.color)}"></span>${garment(it)}<div class="nm">${it.name}</div></div>`).join('');
+  document.getElementById('closet-grid').innerHTML=cells+
+    `<div class="item add" onclick="openUpload()"><div class="ic">＋</div><div class="nm">上传衣物</div></div>`;
+  document.getElementById('closet-count').textContent=WARDROBE.length;
+}
+function itemDetail(id){const it=byId(id);
+  sheet(`<div class="grab"></div><h3>${it.name}</h3>
+    <div style="width:130px;height:160px;margin:14px auto;background:var(--tile);border:1px solid var(--line);
+      border-radius:16px;display:flex;align-items:center;justify-content:center;">
+      <div style="width:80%;height:80%;display:flex;">${garment(it)}</div></div>
+    <div class="ai-row"><span class="k">品类</span><span class="v">${it.cat} · ${it.sub}</span></div>
+    <div class="ai-row"><span class="k">颜色</span><span class="v">${it.color}</span></div>
+    ${(()=>{const f=fitOf(it,bodyProfile);return f?`<div class="ai-row"><span class="k">尺码</span><span class="v">${f.size} 码 · ${f.part} ${f.spec}cm</span></div>
+    <div class="ai-row"><span class="k">对你的合身度</span><span class="v"><span class="fitc ${f.cls}">${f.label}</span> 余量 ${f.ease>=0?'+':''}${f.ease}cm</span></div>`:'';})()}
+    <div class="ai-row"><span class="k">出镜次数</span><span class="v">${3+id%6} 次 / 本月</span></div>
+    <div class="ai-row" style="border:none;"><span class="k">常搭场景</span><span class="v">${['通勤','约会','休闲'][id%3]}</span></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:18px;" onclick="closeSheet()">完成</button>`);
+}
+
+/* ---------- 上传（模拟 AI 识别） ---------- */
+function openUpload(){sheet(`<div class="grab"></div><h3>添加衣物</h3>
+    <p class="sub">拍照或从相册上传，AI 自动识别</p>
+    <div class="upload-zone" onclick="fakeRecognize()"><div class="ico">📷</div>
+      <div class="t">拍照 / 选择照片</div><div class="s">自动抠图去背景 · 识别品类与颜色</div></div>`);}
+function fakeRecognize(){
+  document.getElementById('sheet').innerHTML=`<div class="grab"></div><h3>AI 识别中…</h3>
+    <div class="spin"></div><p class="sub" style="text-align:center;">正在抠图并分析品类、颜色与风格</p>`;
+  setTimeout(()=>{const demo={name:'浅蓝牛津衬衫',cat:'上装',sub:'衬衫',color:'浅蓝'};
+    document.getElementById('sheet').innerHTML=`<div class="grab"></div><h3>识别完成 ✅</h3>
+      <p class="sub">确认信息后保存到衣柜</p>
+      <div style="width:130px;height:160px;margin:14px auto;background:var(--tile);border:1px solid var(--line);
+        border-radius:16px;display:flex;align-items:center;justify-content:center;">
+        <div style="width:80%;height:80%;display:flex;">${garment(demo)}</div></div>
+      <div class="ai-row"><span class="k">品类</span><span class="v">上装 · 衬衫 <span class="ai-tag">AI</span></span></div>
+      <div class="ai-row"><span class="k">主色</span><span class="v">浅蓝 <span class="ai-tag">AI</span></span></div>
+      <div class="ai-row"><span class="k">风格</span><span class="v">通勤 / 休闲 <span class="ai-tag">AI</span></span></div>
+      <div class="ai-row" style="border:none;"><span class="k">适合季节</span><span class="v">春 · 秋 <span class="ai-tag">AI</span></span></div>
+      <button class="btn btn-primary" style="width:100%;margin-top:18px;"
+        onclick="closeSheet();toast('已加入衣柜 👔')">保存到衣柜</button>`;},1500);
+}
+
+/* ---------- DIY ---------- */
+const DIY_SLOTS=[{key:'配饰',cat:'配饰'},{key:'外套',cat:'外套'},{key:'上装',cat:'上装'},
+  {key:'裤装',cat:'下装',only:'pants'},{key:'裙装',cat:'下装',only:'skirt'},{key:'鞋履',cat:'鞋履'}];
+let diy={};
+function renderDiy(){
+  const diyIds=Object.values(diy).map(i=>i.id);
+  document.getElementById('diy-fig').innerHTML=figure(diyIds,bodyProfile);
+  document.getElementById('diy-slots').innerHTML=DIY_SLOTS.map((s,i)=>{const it=diy[s.key];
+    return `<div class="slot" onclick="pickForSlot(${i})">
+      <div class="thumb">${it?garment(it):'＋'}</div>
+      <div><div class="lbl">${it?it.name:s.key}</div><div class="hint">${it?'点击更换 / 长按移除':'点击选择'+s.key}</div></div>
+      ${it?`<div class="chev" onclick="event.stopPropagation();removeDiy('${s.key}')" style="color:var(--accent);">✕</div>`:'<div class="chev">›</div>'}</div>`;}).join('');
+  const n=Object.keys(diy).length;
+  document.getElementById('diy-summary').textContent=
+    n===0?'从上面挑选单品，开始你的搭配 ✨':`已搭配 ${n} 件：${Object.values(diy).map(i=>i.name).join(' + ')}`;
+}
+function pickForSlot(i){const s=DIY_SLOTS[i];let opts=WARDROBE.filter(w=>w.cat===s.cat);
+  if(s.only==='pants')opts=opts.filter(w=>w.sub!=='半裙');
+  if(s.only==='skirt')opts=opts.filter(w=>w.sub==='半裙');
+  sheet(`<div class="grab"></div><h3>选择${s.key}</h3>
+    ${s.key==='裙装'?'<p class="sub">可单穿，也可叠在裤装外形成叠穿层次</p>':''}
+    <div class="pick-grid">
+    ${opts.map(it=>`<div class="pick" onclick="setDiy('${s.key}',${it.id})">${garment(it)}<div class="nm">${it.name}</div></div>`).join('')}</div>`);}
+function setDiy(key,id){diy[key]=byId(id);renderDiy();closeSheet();}
+function removeDiy(key){delete diy[key];renderDiy();}
+function clearDiy(){diy={};renderDiy();toast('已清空');}
+function saveDiy(){if(Object.keys(diy).length<2){toast('至少搭配 2 件单品哦');return;}toast('搭配已保存到「我的」❤️');}
+
+/* ---------- 我的 ---------- */
+function renderMe(){
+  document.getElementById('me-fig').innerHTML=figure([2,7,10],bodyProfile);
+  document.getElementById('me-meta').innerHTML=
+    `${bodyProfile.gender} · ${bodyProfile.height}cm · ${bodyProfile.weight}kg · ${bodyProfile.build}<br>胸 ${bodyProfile.chest} / 腰 ${bodyProfile.waist} / 臀 ${bodyProfile.hip} cm`;
+  const week=['一','二','三','四','五','六','日'];
+  const worn=[[1,5,11],[2,7,10],[3,6,10],[4,7,10],[1,5,8],null,null];
+  document.getElementById('cal').innerHTML=week.map((d,i)=>{
+    const w=worn[i];const today=i===4;
+    return `<div class="day ${today?'today':''}"><div class="dn">${d}</div>
+      <div class="box">${w?garment(byId(w[0])):'<span class="empty">·</span>'}</div></div>`;}).join('');
+  const saved=[{nm:'干练通勤',mt:'通勤 · 96%',ids:[1,5,11]},{nm:'温柔约会',mt:'约会 · 94%',ids:[4,7,10]},
+    {nm:'松弛周末',mt:'休闲 · 93%',ids:[3,6,10]},{nm:'大气正式',mt:'正式 · 93%',ids:[9,1,5]}];
+  document.getElementById('saved-list').innerHTML=saved.map(s=>`
+    <div class="card" onclick="toast('打开搭配「'+'${s.nm}'+'」')">
+      <div class="mini">${s.ids.map(id=>`<div class="m">${garment(byId(id))}</div>`).join('')}</div>
+      <div class="nm">${s.nm}</div><div class="mt">${s.mt}</div></div>`).join('');
+}
+
+/* ---------- 骨架交互 ---------- */
+function switchTab(s){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));
+  document.getElementById('s-'+s).classList.add('active');
+  document.querySelectorAll('.tab[data-s]').forEach(t=>t.classList.toggle('on',t.dataset.s===s));}
+document.querySelectorAll('.tab[data-s]').forEach(t=>t.onclick=()=>switchTab(t.dataset.s));
+document.getElementById('scene-chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;
+  document.querySelectorAll('#scene-chips .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');
+  curScene=c.textContent.trim().replace(/^\S+\s/,'');renderOutfits();});
+document.getElementById('closet-filters').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;
+  document.querySelectorAll('#closet-filters .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');renderCloset();});
+
+function sheet(html){document.getElementById('sheet').innerHTML=html;
+  document.getElementById('mask').classList.add('show');document.getElementById('sheet').classList.add('show');}
+function closeSheet(){document.getElementById('mask').classList.remove('show');document.getElementById('sheet').classList.remove('show');}
+let tT;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');
+  clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000);}
+
+renderWeather();renderOutfits();renderCloset();renderDiy();renderMe();
+</script>
+</body>
+</html>
