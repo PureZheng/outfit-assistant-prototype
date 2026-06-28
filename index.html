@@ -259,6 +259,14 @@
     .sheet{padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
     .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px));}
   }
+  /* 天气城市 */
+  .weather .city{font-size:12px;opacity:.85;margin-bottom:6px;font-weight:600;}
+  .loc-btn{background:var(--accent);color:#fff;border-radius:14px;padding:13px;text-align:center;
+    font-weight:700;font-size:14px;margin:12px 0;cursor:pointer;}
+  .city-row{display:flex;justify-content:space-between;align-items:center;padding:13px 6px;
+    border-bottom:1px solid var(--line);cursor:pointer;}
+  .city-row .cn{font-weight:600;font-size:15px;}
+  .city-row .cs{font-size:12px;color:var(--ink-3);}
 </style>
 </head>
 <body>
@@ -272,10 +280,10 @@
       <h1>早安，林朋 👋</h1>
       <p class="sub">今天想穿出什么状态？</p>
       <div class="section-t" style="margin-top:16px;">今日天气</div>
-      <div class="weather" id="weather-card" onclick="cycleWeather()">
-        <div><div class="t" id="w-temp">23°</div><div class="d" id="w-desc">多云转晴 · 18°~25° · 体感舒适</div></div>
-        <div class="ico" id="w-ico">⛅</div>
-        <div class="tap">点我切换天气 ›</div>
+      <div class="weather" id="weather-card" onclick="openCityPicker()">
+        <div><div class="city" id="w-city">📍 定位中…</div><div class="t" id="w-temp">--°</div><div class="d" id="w-desc">获取天气中…</div></div>
+        <div class="ico" id="w-ico">⏳</div>
+        <div class="tap">切换城市 ›</div>
       </div>
       <div class="banner" onclick="openBodySetup()"><span class="bi">🧍</span>
         <span class="bt">已开启「上身试穿」—— 完善身材档案，让搭配效果更贴合你</span><span class="bc">›</span></div>
@@ -632,20 +640,89 @@ const RECIPES={
   ],
 };
 
-/* ---------- 天气状态机 ---------- */
-const WEATHERS=[
-  {temp:8,desc:'阴冷有风',ico:'🌬️',lo:4,hi:11,band:'cold',body:'寒冷'},
-  {temp:16,desc:'凉爽',ico:'🌤️',lo:11,hi:18,band:'cool',body:'微凉'},
-  {temp:23,desc:'多云转晴',ico:'⛅',lo:18,hi:25,band:'mild',body:'体感舒适'},
-  {temp:30,desc:'晴热',ico:'☀️',lo:26,hi:33,band:'hot',body:'偏热'},
+/* ---------- 实时天气 + 城市切换（Open-Meteo，无需 key） ---------- */
+let curScene='通勤';
+let weather={temp:'--',ico:'⏳',desc:'获取天气中',lo:'--',hi:'--',body:'定位中',band:'mild',city:'定位中…'};
+const COMMON_CITIES=[
+  {name:'北京',lat:39.9042,lon:116.4074},{name:'上海',lat:31.2304,lon:121.4737},
+  {name:'广州',lat:23.1291,lon:113.2644},{name:'深圳',lat:22.5431,lon:114.0579},
+  {name:'成都',lat:30.5728,lon:104.0668},{name:'杭州',lat:30.2741,lon:120.1551},
+  {name:'三亚',lat:18.2528,lon:109.5119},{name:'东京',lat:35.6762,lon:139.6503},
 ];
-let wIdx=2,weather=WEATHERS[wIdx],curScene='通勤';
-function cycleWeather(){wIdx=(wIdx+1)%WEATHERS.length;weather=WEATHERS[wIdx];renderWeather();renderOutfits();
-  toast(`天气切换：${weather.temp}° ${weather.desc}`);}
+function bandFromTemp(t){return t<12?'cold':t<18?'cool':t<26?'mild':'hot';}
+function bodyText(b){return{cold:'寒冷',cool:'微凉',mild:'体感舒适',hot:'偏热'}[b];}
+function wmo(code){
+  const m=[[[0],'晴','☀️'],[[1,2],'多云','⛅'],[[3],'阴','☁️'],[[45,48],'有雾','🌫️'],
+    [[51,53,55,56,57],'小雨','🌦️'],[[61,63,65,66,67],'下雨','🌧️'],
+    [[71,73,75,77,85,86],'下雪','❄️'],[[80,81,82],'阵雨','🌦️'],[[95,96,99],'雷雨','⛈️']];
+  for(const[cs,desc,ico]of m)if(cs.includes(code))return{desc,ico};
+  return{desc:'多云',ico:'⛅'};
+}
 function renderWeather(){
   document.getElementById('w-temp').textContent=weather.temp+'°';
   document.getElementById('w-ico').textContent=weather.ico;
   document.getElementById('w-desc').textContent=`${weather.desc} · ${weather.lo}°~${weather.hi}° · ${weather.body}`;
+  document.getElementById('w-city').textContent='📍 '+weather.city;
+}
+async function fetchWeather(lat,lon,city){
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+      +`&current=temperature_2m,apparent_temperature,weather_code`
+      +`&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+    const d=await(await fetch(u)).json();
+    const app=Math.round(d.current.apparent_temperature),band=bandFromTemp(app),w=wmo(d.current.weather_code);
+    weather={temp:Math.round(d.current.temperature_2m),ico:w.ico,desc:w.desc,
+      lo:Math.round(d.daily.temperature_2m_min[0]),hi:Math.round(d.daily.temperature_2m_max[0]),
+      body:bodyText(band),band,city:city||weather.city};
+    renderWeather();renderOutfits();
+  }catch(e){toast('天气获取失败，请检查网络');}
+}
+async function cityNameOf(lat,lon){
+  try{const g=await(await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`)).json();
+    return g.city||g.locality||g.principalSubdivision||'当前位置';}catch(e){return '当前位置';}
+}
+function useMyLocation(){
+  if(!navigator.geolocation){toast('设备不支持定位');return;}
+  toast('定位中…');
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const{latitude:lat,longitude:lon}=pos.coords;const city=await cityNameOf(lat,lon);
+    closeSheet();fetchWeather(lat,lon,city);
+  },()=>toast('定位失败，可手动搜索城市'),{timeout:8000});
+}
+let citySearchT;
+function searchCity(q){
+  clearTimeout(citySearchT);q=q.trim();
+  const box=document.getElementById('city-results');if(!box)return;
+  if(!q){box.innerHTML='';return;}
+  citySearchT=setTimeout(async()=>{
+    try{const d=await(await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=zh&format=json`)).json();
+      const list=d.results||[];
+      box.innerHTML=list.length?list.map(c=>{const sub=[c.admin1,c.country].filter(Boolean).join(' · ');
+        return `<div class="city-row" onclick="selectCity(${c.latitude},${c.longitude},'${(c.name||'').replace(/'/g,'')}')">
+          <span class="cn">${c.name}</span><span class="cs">${sub}</span></div>`;}).join('')
+        :'<p class="sub" style="padding:10px 4px;">没找到这个城市</p>';
+    }catch(e){}
+  },300);
+}
+function selectCity(lat,lon,name){closeSheet();fetchWeather(lat,lon,name);toast('已切换到 '+name);}
+function openCityPicker(){
+  sheet(`<div class="grab"></div><h3>天气城市</h3>
+    <p class="sub">实时天气 · 出门旅行前先看看目的地</p>
+    <div class="loc-btn" onclick="useMyLocation()">📍 使用我的当前位置</div>
+    <input class="search" id="city-search" placeholder="🔍 搜索城市（如 上海 / Tokyo）" oninput="searchCity(this.value)" autocomplete="off">
+    <div id="city-results"></div>
+    <div class="section-t" style="margin:14px 2px 10px;">常用城市</div>
+    <div class="chips" style="flex-wrap:wrap;">
+      ${COMMON_CITIES.map(c=>`<div class="chip" onclick="selectCity(${c.lat},${c.lon},'${c.name}')">${c.name}</div>`).join('')}</div>`);
+}
+function initWeather(){
+  renderWeather();
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      const{latitude:lat,longitude:lon}=pos.coords;const city=await cityNameOf(lat,lon);
+      fetchWeather(lat,lon,city);
+    },()=>{fetchWeather(COMMON_CITIES[0].lat,COMMON_CITIES[0].lon,'北京');toast('未授权定位，已显示北京，可手动切换城市');},{timeout:8000});
+  }else{fetchWeather(COMMON_CITIES[0].lat,COMMON_CITIES[0].lon,'北京');}
 }
 
 /* 规则引擎：依据天气调整外套 + 生成提醒 */
@@ -826,7 +903,7 @@ function closeSheet(){document.getElementById('mask').classList.remove('show');d
 let tT;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');
   clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000);}
 
-renderWeather();renderOutfits();renderCloset();renderDiy();renderMe();
+initWeather();renderOutfits();renderCloset();renderDiy();renderMe();
 </script>
 </body>
 </html>
